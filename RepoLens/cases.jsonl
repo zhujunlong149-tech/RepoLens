@@ -1,0 +1,12 @@
+{"id":"K01","split":"dev","query":"菜谱的原方是两人份，整桌改成四人后采购用量在哪算？","target":{"path":"assets/js/planner.js","line":178,"match":"function portion("},"answer":"按菜单人数除以原方人数缩放，识别克、毫升、个及相应缩写。"}
+{"id":"K02","split":"dev","query":"把菜换掉之后，哪些已买的食材会继续打勾？","target":{"path":"assets/js/planner.js","line":286,"match":"function changeDish("},"answer":"换菜前后按食材名称和合并用量比较，仅保留仍存在且用量相同的勾选。"}
+{"id":"K03","split":"dev","query":"输入菜名的一部分，为什么某些结果排在食材匹配的前面？","target":{"path":"assets/js/app.js","line":191,"match":"function searchDishes("},"answer":"匹配完整菜名、开头、包含和食材的分值不同，多个词会累加。"}
+{"id":"K04","split":"dev","query":"导入备份时怎样避免重复的菜谱 ID 写进去？","target":{"path":"assets/js/local.js","line":39,"match":"function verifyBackup("},"answer":"逐条检查必填字段与唯一性，重复 ID 会使校验失败。"}
+{"id":"K05","split":"dev","query":"推荐时，两道菜主料和做法差不多是如何算出来的？","target":{"path":"assets/js/variety.js","line":24,"match":"function similarity("},"answer":"比较主料类型、食材集合重叠、烹饪方式、风味等特征。"}
+{"id":"K06","split":"dev","query":"给做菜步骤最后加上 [90秒]，是谁把这个文本转成数字的？","target":{"path":"assets/js/family.js","line":12,"match":"function stepsOf("},"answer":"解析每行末尾的方括号，转换为秒并限制时长。"}
+{"id":"K07","split":"holdout","query":"想把历史聊天从十段改为二十段，除了加载，还要改哪处写入逻辑？","target":{"path":"assets/js/fu-history.js","line":24,"match":"slice(0,10)"},"answer":"record 在新对话前置并去重后截取前十段，读取时另有限制。"}
+{"id":"K08","split":"holdout","query":"为何历史列表里能看见很久以前的对话，发给模型的内容却只有最近两轮？","target":{"path":"assets/js/fu.js","line":172,"match":"history.length>4"},"answer":"对话上下文只保留两对消息，打包请求时还有长度限制。"}
+{"id":"K09","split":"holdout","query":"点停止之后，如果之前的请求比新请求晚返回，前端如何忽略旧结果？","target":{"path":"assets/js/fu.js","line":163,"match":"active!==id"},"answer":"回调要求当前有活动请求且 ID 一致。"}
+{"id":"K10","split":"holdout","query":"菜谱网页不能直接发网络请求，手机在哪把小福贵的网络能力接给页面？","target":{"path":"MainActivity.java","line":66,"match":"addJavascriptInterface(assistant,\"FuAPI\")"},"answer":"Activity 把原生对象以 FuAPI 名称注册给 WebView。"}
+{"id":"K11","split":"holdout","query":"用户点击保存并采用后，菜单和新增的菜谱最终在哪一起提交？","target":{"path":"assets/js/planner.js","line":116,"match":"save({...extras,plan:next})"},"answer":"startPlan 将菜谱、收藏等附加变更和下一份菜单一起交给 save。"}
+{"id":"K12","split":"holdout","query":"本机备份写入底层文件时，失败怎么处理？请定位应用内部日常保存的原子写入代码。","target":{"path":"MainActivity.java","line":99,"match":"state.startWrite()"},"answer":"store 以 AtomicFile 写入，成功 finishWrite，异常 failWrite。与手动导出文件路径不同。"}

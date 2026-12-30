@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RepoLens 本地代码检索</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#162d36;--muted:#596f79;--edge:#dbe4e6;--green:#006f60;--soft:#e7f6f1;--mono:Consolas,monospace}
+body{margin:0;background:#f6f8f9;color:var(--ink);font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}
+header{background:white;border-bottom:1px solid var(--edge)}
+main,header>div{max-width:1280px;width:93%;margin:auto}
+header>div,.row,form,.brand,.switch,.samples,.labels,.title{display:flex;align-items:center;gap:12px}
+header>div{height:72px}.brand{font-size:23px;font-weight:700;letter-spacing:-1px;gap:9px}
+#repo{border-left:1px solid var(--edge);padding-left:20px;margin-left:9px;font:15px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.state{margin-left:auto;color:var(--green);white-space:nowrap;font-size:13px}
+.state:before{content:"";display:inline-block;background:#1aa583;width:8px;height:8px;border-radius:50%;margin-right:8px}
+main{padding:32px 0}.row,.title{justify-content:space-between}h1,h2,p{margin:0}h1{font-size:26px;letter-spacing:.2px}h2{font-size:16px}
+#stats,#count,.samples,footer,.muted{color:var(--muted);font-size:13px}
+input,button{font:inherit;color:inherit;border:0;background:transparent}
+button{cursor:pointer}button:focus-visible{outline:3px solid #38ab98}
+form{margin:16px 0 12px;background:white;border:1px solid #b5c9ca;padding:8px 8px 8px 18px;box-shadow:0 3px 7px #25433d08;border-radius:13px}
+form:focus-within{border-color:#219883;box-shadow:0 0 0 3px #e1f4ee}
+form svg{flex-shrink:0;color:var(--muted)}input{flex:1;min-width:0;height:42px;outline:none;font-size:16px}
+.switch{background:#eff3f4;padding:4px;gap:0;border-radius:8px}
+.switch button{font-size:13px;border-radius:6px;padding:6px 13px;color:#49606b}
+.switch [aria-pressed=true]{background:white;color:var(--green);box-shadow:0 1px 4px #18373720;font-weight:600}
+.submit{background:var(--green);padding:11px 30px;border-radius:8px;color:white;font-weight:600}.submit:hover{background:#005647}
+.samples{gap:10px;flex-wrap:wrap}.samples button{font-size:13px;padding:3px 10px;background:white;border:1px solid var(--edge);border-radius:7px}
+.samples button:hover,.hit:hover{border-color:#66ab9f;color:var(--green)}
+.grid{display:grid;grid-template-columns:minmax(290px,30%) minmax(0,1fr);gap:22px;margin:26px 0}
+.title{margin-bottom:12px;height:28px}.title span{font:13px var(--mono);color:var(--muted)}
+.hit,.sheet,.empty{background:white;border-radius:12px;border:1px solid var(--edge)}
+.hit{display:block;width:100%;padding:16px;margin-bottom:11px;text-align:left}
+.hit[aria-pressed=true]{border-color:#188675;box-shadow:inset 3px 0 #188675;background:#f0fbf7}
+.hit b{font:600 17px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hit .row{justify-content:flex-start;gap:9px}
+.rank{display:inline-grid;place-items:center;background:#edf1f3;color:#47626d;font:13px var(--mono);border-radius:6px;width:23px;height:23px;flex:none}
+[aria-pressed=true] .rank{background:#007160;color:white}
+.path{display:block;margin:8px 0 11px;font:13px/1.55 var(--mono);overflow-wrap:anywhere;color:#536974}
+.labels{gap:6px;flex-wrap:wrap}.labels span{border-radius:5px;background:#e9f1f2;color:#36596a;padding:2px 7px;font:12px/1.55 var(--mono);max-width:100%;overflow-wrap:anywhere}
+[aria-pressed=true] .labels span{color:#075f52;background:#d8f1e9}
+.sheet{overflow:hidden;min-height:403px}
+.bar{display:flex;gap:11px;align-items:center;background:#fdfefe;padding:13px 17px;border-bottom:1px solid var(--edge)}
+.bar b{font:600 14px var(--mono);overflow-wrap:anywhere}.bar span{margin-left:auto;white-space:nowrap}
+#code{overflow:auto;max-height:65vh;padding:13px 0 20px;tab-size:4}
+.line{display:flex;font:14px/1.8 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;padding-right:14px}
+.line>span:last-child{min-width:0;flex:1;word-break:break-all}.line:hover{background:#f5f8f9}.line:first-child{background:#eaf7f4}
+.ln{color:#748693;min-width:54px;text-align:right;padding-right:14px;user-select:none;border-right:1px solid #e9edef;margin-right:13px}
+.kw{color:#7a3daf}.str{color:#0f735e}.fn{color:#2358af}.comment{color:#687f87}
+.empty,.prompt{overflow-wrap:anywhere;color:var(--muted);padding:28px 19px;margin-bottom:10px}.prompt{text-align:center;margin:115px auto 0}
+footer{border-top:1px solid var(--edge);padding:16px 0;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between}
+@media(max-width:800px){.grid{grid-template-columns:100%;gap:12px;margin-top:20px}main{padding:20px 0}header>div{height:60px}.brand{font-size:20px}#repo{padding-left:10px;margin:0;font-size:12px}.state{font-size:12px}.state:before{margin-right:5px}h1{font-size:22px}form{flex-wrap:wrap;gap:8px;padding:10px}input{flex-basis:80%;font-size:15px}.submit{margin-left:auto;padding:9px 21px}.switch button{padding:5px 10px}.samples{gap:6px}.samples button{font-size:12px}.hit{padding:12px}.path{margin:5px 0 7px}.sheet{min-height:230px}.prompt{margin-top:40px}.line{font-size:13px}.ln{min-width:40px;margin-right:8px;padding-right:7px}#preview{scroll-margin-top:10px}#stats{font-size:12px}}
+[hidden]{display:none!important}
+.tools,.scope,.picker-actions,.picker-row,.picker-caption,.pick,.mini,.tools button{display:flex;align-items:center;gap:9px}
+.tools{margin-top:17px;flex-wrap:wrap}.tools button,.mini{padding:7px 13px;border-radius:8px;background:white;border:1px solid #d3dfe1;font-size:14px}
+.tools button:hover,.mini:hover{border-color:#329b89;color:var(--green)}
+.tools .primary{background:var(--soft);border-color:#aad9ce;color:var(--green);font-weight:600}
+.tools .plain,.plain{padding:5px;color:var(--green);background:transparent;border:0;font-size:13px}
+.tools svg{height:17px;width:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tools .divider{width:1px;height:23px;background:#cedadc;margin:0 4px}
+.scope{flex:1;min-width:0}.scope button:first-child{max-width:100%;min-width:0}.scope strong{font-weight:500;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.scope button.active{border-color:#69b8a3;color:var(--green);background:#eefaf5}
+.scope svg{flex:none}.scope .plain{white-space:nowrap}
+#notice{font-size:13px;margin-top:9px;color:#416862}#notice.error{color:#a34519}
+button:disabled{opacity:.45;cursor:default}
+dialog{color:var(--ink);width:min(590px,94vw);border:1px solid var(--edge);border-radius:17px;padding:0;box-shadow:0 20px 75px #0b38342b}
+dialog[open]{max-height:88dvh;display:flex;flex-direction:column}
+dialog::backdrop{background:#132e3e4a}
+.picker-caption,.picker-actions{justify-content:space-between;padding:16px 22px}
+.picker-caption h2{font-size:18px}
+#filter{display:block;width:calc(100% - 44px);border:1px solid #bdd0d2;padding:8px 12px;font-size:14px;margin:0 22px;border-radius:8px;flex:none}
+#filter:focus{border-color:var(--green);box-shadow:0 0 0 2px var(--soft)}
+.picker-row{padding:8px 22px;border-bottom:1px solid var(--edge)}
+.pick{padding:8px 22px;cursor:pointer;gap:13px}.pick:hover,.pick:has(:checked){background:#ecf8f4}
+.pick input{accent-color:var(--green);width:17px;height:17px;flex:none}
+.pick span{font:14px/1.7 var(--mono);overflow-wrap:anywhere}
+#choices{height:42vh;overflow:auto;overscroll-behavior:contain;padding:6px 0}
+#choices p{padding:20px;text-align:center}
+.picker-actions{border-top:1px solid var(--edge);justify-content:flex-end}
+#selected,#matching{margin-right:auto;font-size:13px;color:var(--muted)}#closePicker{font-size:23px;padding:0 5px}
+@media(max-width:800px){.tools{gap:8px}.tools button{padding:7px 10px;font-size:13px}.scope{flex-basis:100%}.tools .divider{display:none}.scope button:first-child{flex:1}.scope button:first-child svg:last-child{margin-left:auto}.picker-row,.picker-actions,.picker-caption,.pick{padding-left:14px;padding-right:14px}.picker-actions .submit{padding:9px 14px}.tools .plain{padding:4px}.pick input{margin:0}}
+#method{font:13px "Segoe UI","Microsoft YaHei",sans-serif}
+#ask,.outline{background:#edf9f5;border:1px solid #83c5b8;color:#006354;font-weight:600;padding:10px 18px;border-radius:8px}
+#ask:hover,.outline:hover{background:#daf2eb}#search{gap:9px}#search .submit{padding-inline:22px}
+#qa{width:min(710px,95vw)}.review{overflow:auto;padding:0 22px 16px}.review label{font-size:13px;color:#475e68;display:block}
+.review input:not([type=checkbox]),.review select{display:block;width:100%;height:40px;font:14px inherit;color:var(--ink);background:white;border:1px solid #bccece;border-radius:7px;margin:5px 0 10px;padding:7px}
+.review input:focus{outline:2px solid #71beae}.review .settings{display:grid;grid-template-columns:1fr 1.25fr;gap:12px}
+.review input[type=checkbox]{vertical-align:middle;accent-color:var(--green);height:auto;width:16px;margin:0 8px 0 0}
+#question{background:#f1f6f7;padding:10px 14px;border-radius:8px;margin-bottom:16px;overflow-wrap:anywhere}
+#privacy,#warn{font-size:13px;overflow-wrap:anywhere;margin-bottom:12px;color:#685025}
+#warn{color:#a43019}#warn:empty{display:none}
+#sources details,#prior{border:1px solid var(--edge);border-radius:8px;margin-top:8px;padding:10px 12px}
+summary{cursor:pointer;overflow-wrap:anywhere;font-size:13px;color:#294856}
+.review pre{padding:10px;background:#f6f8f9;max-height:220px;overflow:auto;font:13px/1.65 var(--mono);margin-bottom:0;white-space:pre-wrap;overflow-wrap:anywhere}
+#sources .sourceLine{display:grid;grid-template-columns:24px 1fr;align-items:start}
+#sources input{height:40px;margin:9px 0 0}
+#conversation{background:white;border:1px solid #cadfde;border-radius:12px;padding:16px 20px;margin-top:20px}
+#conversation .title{margin-bottom:6px}#conversation h2{color:#006d60}
+#conversation p{white-space:pre-wrap;overflow-wrap:anywhere;margin:7px 0}
+.turn+.turn{margin-top:16px;padding-top:12px;border-top:1px solid var(--edge)}
+.cite{font:13px/1.6 var(--mono);word-break:break-all;color:var(--green);background:var(--soft);margin:4px 0 0 8px;border-radius:5px;padding:3px 7px;text-align:left}
+.turn b{overflow-wrap:anywhere}.cited .line{background:#eff9f4}#progress{color:#60737b;overflow-wrap:anywhere;white-space:pre-wrap}
+#docs{color:#006f60}#qa .picker-actions{flex-wrap:wrap}
+@media(max-width:1020px){#search{flex-wrap:wrap}#q{flex-basis:82%}#search .switch{margin-right:auto}}
+@media(max-width:650px){#search .switch{width:100%}#search .switch button{flex:1;padding:5px 2px}#ask,#search .submit{flex:1;padding:8px}#conversation{padding:12px}.review{padding:0 14px 14px}.review .settings{display:block}#qa .picker-actions{gap:5px}#qa .submit{padding:9px 12px}.picker-caption h2{font-size:16px}}
+</style>
+<header><div><div class="brand"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#006f60"/><g stroke="white" stroke-width="2.3" stroke-linecap="round" fill="none"><circle cx="16" cy="16" r="9.5"/><path d="m23 23 6 6M14 13l-3 3 3 3m4-6 3 3-3 3"/></g></svg>RepoLens</div><span id="repo"></span><span class="state">本地只读</span></div></header>
+<main>
+<div class="row"><h1>代码检索</h1><span id="stats"></span></div>
+<div class="tools">
+<button class="primary" id="chooseFiles" disabled><svg viewBox="0 0 24 24"><path d="M14 3H5v18h14V8l-5-5Zm0 0v6h5M9 14h6m-3-3v6"/></svg>选择文件</button>
+<button id="chooseFolder" disabled><svg viewBox="0 0 24 24"><path d="M2 6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z M2 10h20"/></svg>选择文件夹</button>
+<button id="resetRepo" class="plain" hidden>返回启动仓库</button>
+<span class="divider"></span>
+<div class="scope">
+<button id="scopeBtn" aria-haspopup="dialog" disabled><svg viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4 2v-8Z"/></svg><strong id="range">全部文件</strong><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+<button id="clearScope" class="plain" hidden>取消筛选</button>
+</div>
+<input type="file" id="fileInput" multiple hidden>
+<input type="file" id="folderInput" webkitdirectory multiple hidden>
+</div>
+<div id="notice" role="status" hidden></div>
+<dialog id="picker" aria-labelledby="pickTitle">
+<div class="picker-caption"><h2 id="pickTitle">选择检索范围</h2><button id="closePicker" aria-label="关闭">×</button></div>
+<input type="search" id="filter" placeholder="搜索文件名或路径" aria-label="搜索文件名或路径" autofocus>
+<div class="picker-row"><span id="matching"></span><button class="plain" id="selectAll">全选</button><button class="plain" id="selectNone">清空</button></div>
+<div id="choices"></div>
+<div class="picker-actions"><span id="selected" aria-live="polite"></span><button class="mini" id="cancel">取消</button><button id="apply" class="submit">应用范围</button></div>
+</dialog>
+<form id="search">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+<input id="q" type="search" aria-label="搜索代码" placeholder="输入中文问题、函数名或关键词" maxlength="500" autocomplete="off">
+<div class="switch" aria-label="检索模式"><button type="button" id="hybrid" aria-pressed="false">混合</button><button type="button" id="vector" aria-pressed="false">向量</button><button type="button" aria-pressed="true" id="glossary">中英词表</button><button type="button" id="exact" aria-pressed="false">原词检索</button></div>
+<button class="submit">检索</button><button id="ask" type="button" disabled>代码问答</button></form>
+<dialog id="qa" aria-labelledby="qaTitle">
+<div class="picker-caption"><h2 id="qaTitle">确认模型与引用片段</h2><button id="qaClose" aria-label="关闭问答">×</button></div>
+<div class="review">
+<div id="question"></div>
+<div class="settings"><label>模型服务<select id="provider"></select></label><label>模型名称<input id="model" maxlength="140" placeholder="输入模型 ID"></label></div>
+<label id="urlWrap" hidden>接口地址<input type="url" id="base" placeholder="https://example.com/v1" autocomplete="off"></label>
+<label id="keyWrap" hidden>API Key<input id="token" type="password" autocomplete="off" placeholder="只在当前页面保留，关闭或刷新后清除"></label>
+<div id="privacy"></div>
+<details id="prior" hidden><summary>将一并提供的上文</summary><pre id="history"></pre></details>
+<div id="sources"></div>
+</div>
+<div class="picker-actions"><div role="alert" id="warn"></div><button id="qaCancel" class="mini">取消</button><button id="send" class="submit">确认并生成</button></div>
+</dialog>
+<div class="samples" id="samples">试一试</div>
+<section id="conversation" hidden>
+<div class="title"><h2>代码问答</h2><div><button id="stop" class="plain" hidden>停止生成</button><button id="clearQA" class="plain">清空对话</button></div></div>
+<div id="turns"></div><div id="progress" role="status"></div>
+</section>
+<div class="grid">
+<section><div class="title"><h2>候选片段</h2><span id="count" role="status"></span></div><div id="list"></div></section>
+<section id="preview"><div class="title"><h2>源码预览</h2><span id="method">BM25</span></div>
+<div class="sheet"><div id="bar"></div><div id="code"></div></div></section>
+</div>
+<footer><span>检索与本机问答离线运行。使用外部模型时，确认后才会发送问题、上文与勾选的代码。</span><span>RepoLens 0.5　<a id="docs" href="/docs" target="_blank" rel="noopener">API 文档</a></span></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const make=(tag,cls,txt)=>{const e=document.createElement(tag);e.className=cls;e.textContent=txt;return e}
+let mode='glossary',seq=0,home,current,scope=null,draft,visible,busy=false
+function message(text='',error=false){
+ $('notice').hidden=!text
+ $('notice').textContent=text
+ $('notice').className=error?'error':''
+}
+async function api(url,body){
+ const r=await fetch(url,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+ const d=await r.json()
+ if(!r.ok)throw new Error(d.error||'本地服务未响应，请重新启动。')
+ return d
+}
+function controls(){
+ for(const id of ['chooseFiles','chooseFolder','scopeBtn','clearScope','resetRepo'])$(id).disabled=busy||!current
+ $('scopeBtn').disabled=busy||!current?.files
+}
+function activate(d){
+ current=d
+ $('resetRepo').hidden=!d.key
+ $('repo').textContent=d.repo
+ $('stats').textContent=d.files+' 个文件　'+d.blocks+' 个片段'
+ $('samples').replaceChildren('试一试')
+ const samples=d.repo==='private-kitchen'?['把菜换掉之后，哪些已买的食材会继续打勾？','推荐时，两道菜主料和做法差不多是如何算出来的？','portion']:['搜索','保存','load']
+ for(const t of samples){
+  const b=make('button','',t)
+  b.onclick=()=>{$('q').value=t;run()}
+  $('samples').append(b)
+ }
+ controls()
+ changeScope(null)
+}
+function changeScope(paths){
+ clearConversation()
+ scope=paths
+ $('range').textContent=!scope?'全部文件（'+current.files+'）':scope.length===1?scope[0]:'已选 '+scope.length+' / '+current.files+' 个文件'
+ $('scopeBtn').title=scope?scope.join('\n'):'筛选当前仓库中的文件'
+ $('scopeBtn').classList.toggle('active',!!scope)
+ $('clearScope').hidden=!scope
+ $('bar').replaceChildren()
+ $('code').replaceChildren()
+ $('list').replaceChildren()
+ run()
+}
+function selectionCount(){
+ $('selected').textContent='已选 '+draft.size+' / '+current.files+' 个文件'
+ $('apply').disabled=!draft.size
+}
+function fillPicker(){
+ const term=$('filter').value.trim().toLowerCase()
+ visible=current.paths.filter(p=>p.toLowerCase().includes(term))
+ $('matching').textContent=visible.length+' 个匹配文件'
+ $('selectAll').textContent=term?'全选匹配项':'全选'
+ $('selectAll').disabled=!visible.length
+ const fragment=document.createDocumentFragment()
+ if(!visible.length)fragment.append(make('p','muted','未找到文件，请尝试其他文件名或路径。'))
+ for(const path of visible){
+  const label=make('label','pick',''),box=document.createElement('input')
+  box.type='checkbox'
+  box.checked=draft.has(path)
+  box.onchange=()=>{if(box.checked)draft.add(path);else draft.delete(path);selectionCount()}
+  label.append(box,make('span','',path))
+  fragment.append(label)
+ }
+ $('choices').replaceChildren(fragment)
+ selectionCount()
+}
+$('scopeBtn').onclick=()=>{
+ draft=new Set(scope||[])
+ $('filter').value=''
+ fillPicker()
+ $('choices').scrollTop=0
+ $('picker').showModal()
+}
+$('filter').oninput=()=>{fillPicker();$('choices').scrollTop=0}
+$('selectAll').onclick=()=>{visible.forEach(p=>draft.add(p));fillPicker()}
+$('selectNone').onclick=()=>{draft.clear();fillPicker()}
+$('closePicker').onclick=$('cancel').onclick=()=>$('picker').close()
+$('clearScope').onclick=()=>changeScope(null)
+$('apply').onclick=()=>{
+ $('picker').close()
+ changeScope(draft.size===current.files?null:[...draft])
+}
+function release(key){
+ if(key)fetch('/release',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key}),keepalive:true}).catch(()=>{})
+}
+$('resetRepo').onclick=()=>{release(current.key);message();activate(home)}
+addEventListener('pagehide',e=>{if(!e.persisted)release(current?.key)})
+function readFile(file){
+ return new Promise((resolve,reject)=>{
+  const reader=new FileReader()
+  reader.onerror=()=>reject(new Error('无法读取 '+file.name+'，请确认文件仍然存在。'))
+  reader.onload=()=>resolve(reader.result.split(',')[1])
+  reader.readAsDataURL(file)
+ })
+}
+async function loadFiles(files,isFolder){
+ if(!files.length||busy)return
+ busy=true
+ controls()
+ message('正在读取本地文件…')
+ try{
+  const folder=isFolder?files[0].webkitRelativePath.split('/')[0]:''
+  const ignore=new RegExp(home.ignore,'i'),sensitive=new RegExp(home.sensitive,'i')
+  const accepted=[]
+  let size=0
+  for(const f of files){
+   const path=folder?f.webkitRelativePath.slice(folder.length+1):f.name
+   const parts=path.split('/'),name=parts.pop()
+   if(!f.size||f.size>home.fileLimit||name.startsWith('.')||sensitive.test(name)||
+      !home.extensions.includes(name.slice(name.lastIndexOf('.')).toLowerCase())||
+      (folder&&(ignore.test(name)||parts.some(d=>d.startsWith('.')||home.skip.includes(d.toLowerCase())))))continue
+   size+=f.size
+   accepted.push({f,path})
+   if(size>home.batchLimit||accepted.length>home.countLimit)throw new Error('单次最多选择 500 个文件，合计 8 MiB。请选择更小的文件夹。')
+  }
+  if(!accepted.length)throw new Error('没有可用文件。请选择非空的 UTF-8 源码或文本，单个文件不超过 512 KiB。')
+  const entries=[]
+  for(const {f,path} of accepted)entries.push({path,data:await readFile(f)})
+  message('正在建立临时索引…')
+  const d=await api('/index',{key:current.key,folder,entries})
+  activate(d)
+  const skipped=files.length-d.files
+  message('已加载 '+d.files+' 个文件'+(skipped?'，跳过 '+skipped+' 个不支持、过大或已排除的文件。':'。')+'刷新页面可返回启动仓库。')
+ }catch(e){message((e.message||'读取失败')+' 原检索范围已保留。',true)}
+ finally{busy=false;controls()}
+}
+for(const [button,input,folder] of [['chooseFiles','fileInput',false],['chooseFolder','folderInput',true]]){
+ $(button).onclick=()=>$(input).click()
+ $(input).onchange=()=>{const files=Array.from($(input).files);$(input).value='';loadFiles(files,folder)}
+}
+if(!('webkitdirectory' in $('folderInput')))$('chooseFolder').hidden=true
+function paint(row,s){
+ const re=/(\/\/.*|# .*$)|("[^"]*"|'[^']*')|\b(function|const|var|let|def|return|for|if|else|class|import|from|try|except|async|await|public|private|void|new|true|false|null)\b|([a-zA-Z_]\w*)(?=\()/g
+ let pos=0
+ for(const m of s.matchAll(re)){
+  row.append(s.slice(pos,m.index),make('span',m[1]?'comment':m[2]?'str':m[3]?'kw':'fn',m[0]))
+  pos=m.index+m[0].length
+ }
+ row.append(s.slice(pos))
+}
+function show(h,index,jump){
+ $('code').classList.toggle('cited',index===-1)
+ Array.from($('list').children).forEach((e,i)=>e.setAttribute('aria-pressed',i===index))
+ const bar=make('div','bar','')
+ bar.append(make('b','',h.path),make('span','muted','第 '+h.start+'–'+h.end+' 行'))
+ $('bar').replaceChildren(bar)
+ $('code').replaceChildren()
+ h.lines.forEach((line,i)=>{
+  const r=make('div','line',''),src=make('span','','')
+  paint(src,line)
+  r.append(make('span','ln',h.start+i),src)
+  $('code').append(r)
+ })
+ $('code').scrollTop=0
+ if(jump&&innerWidth<=800)$('preview').scrollIntoView()
+}
+function promptUser(message){
+ $('bar').replaceChildren()
+ $('list').replaceChildren(make('p','empty',message))
+ $('code').replaceChildren(make('p','prompt','选中一个检索结果，在这里查看源码和行号。'))
+}
+async function run(){
+ if(!current)return
+ const n=++seq,q=$('q').value.trim()
+ $('count').textContent='检索中…'
+ $('method').textContent={hybrid:'BM25 + E5 / FAISS',vector:'E5 / FAISS',glossary:'BM25 + 词表',exact:'BM25'}[mode]
+ try{
+  const d=await api('/search',{q,mode,paths:scope,key:current.key})
+  if(n!==seq)return
+  $('stats').textContent=d.files+' 个文件　'+d.blocks+' 个片段'
+  $('count').textContent=d.hits.length+' 条结果'
+  if(d.preview){
+   $('count').textContent='单文件预览'
+   promptUser('已打开 '+d.preview.path+'。'+(d.preview.total>60?'当前显示前 60 行。':'')+'输入关键词可检索整个文件。')
+   show(d.preview,0,false)
+   return
+  }
+  if(!d.hits.length)return promptUser(!d.files?'当前目录没有支持的源码，可在上方选择其他文件。':q?'当前范围没有匹配结果，请更换关键词或扩大范围。':'输入问题或选择上面的示例，查看最相关的三个片段。')
+  $('list').replaceChildren()
+  d.hits.forEach((h,i)=>{
+   const b=make('button','hit',''),r=make('span','row',''),l=make('span','labels','')
+   r.append(make('span','rank',i+1),make('b','',h.symbol||h.path.split('/').pop()))
+   if(h.via)l.append(make('span','',h.via))
+   for(const w of h.terms)l.append(make('span','',w))
+   b.append(r,make('span','path',h.path+' #L'+h.start+'–'+h.end),l)
+   b.onclick=()=>show(h,i,true)
+   $('list').append(b)
+  })
+  show(d.hits[0],0,false)
+ }catch(e){if(n===seq){$('count').textContent='连接失败';promptUser(e.message||'本地服务未响应，请重启后使用新地址。')}}
+}
+$('search').onsubmit=e=>{e.preventDefault();run()}
+for(const m of ['exact','glossary','vector','hybrid'])$(m).onclick=()=>{
+ $(mode).setAttribute('aria-pressed',false);mode=m;$(mode).setAttribute('aria-pressed',true);run()
+}
+$('q').onsearch=()=>{if(!$('q').value)run()}
+let turns=[], pending=null, generation=0, controller=null
+function configure(){
+ const p=$('provider').value,local=p==='local'
+ $('model').value=home.providers[p][2]
+ $('model').disabled=local
+ $('token').value=''
+ $('keyWrap').hidden=local
+ $('urlWrap').hidden=p!=='custom'
+ $('warn').textContent=''
+ privacy()
+}
+function privacy(){
+ const p=$('provider').value
+ $('privacy').textContent=p==='local'?(home.localReady?'在本机生成，无需密钥。默认勾选首条，可展开检查并添加其他片段。':'尚未安装本机问答模型，请运行 install_local.bat 或切换模型服务。'):
+ '确认后会把问题、下方上文和勾选的文件路径及片段发往 '+(p==='custom'?$('base').value||'自定义服务':home.providers[p][1])+'。请检查敏感信息和服务地址。'
+ $('send').disabled=p==='local'&&!home.localReady
+}
+$('provider').onchange=configure
+$('base').oninput=()=>{$('token').value='';privacy()}
+function stop(){
+ generation++
+ if(controller)controller.abort()
+ controller=null
+ $('ask').disabled=!current
+ $('stop').hidden=true
+ $('progress').textContent=''
+}
+function clearConversation(){
+ stop()
+ turns=[]
+ $('turns').replaceChildren()
+ $('conversation').hidden=true
+ $('qa').close()
+ pending=null
+}
+$('stop').onclick=()=>{stop();$('progress').textContent='已停止，本次未完成的回答不会加入对话。'}
+$('clearQA').onclick=clearConversation
+$('qaClose').onclick=$('qaCancel').onclick=()=>$('qa').close()
+$('qa').oncancel=()=>{pending=null}
+function renderTurns(){
+ $('turns').replaceChildren()
+ for(const turn of turns){
+  const box=make('article','turn','')
+  box.append(make('b','',turn.question),make('div','muted',turn.model))
+  for(const row of turn.rows){
+   const h=turn.chosen.find(s=>s.id===row.ref)
+   if(!h)continue
+   const para=make('p','',row.text),link=make('button','cite',h.path+' #L'+h.start+'–'+h.end)
+   link.onclick=()=>{show(h,-1,false);$('preview').scrollIntoView({block:'start'})}
+   para.append(link)
+   box.append(para)
+  }
+  $('turns').append(box)
+ }
+}
+$('ask').onclick=async()=>{
+ const question=$('q').value.trim()
+ if(!question){message('请先输入代码问题。',true);$('q').focus();return}
+ const n=++generation
+ $('ask').disabled=true
+ $('conversation').hidden=false
+ $('stop').hidden=false
+ $('progress').textContent='正在本机检索相关代码，首次建立向量索引可能需要几秒…'
+ try{
+  const history=turns.slice(-2).map(t=>({question:t.question,answer:t.rows.map(r=>r.text).join('\n').slice(0,1400)}))
+  const card=await api('/qa/prepare',{q:question,key:current.key,paths:scope,mode,history})
+  if(n!==generation)return
+  pending=card
+  $('progress').textContent=''
+  $('question').textContent=card.q
+  $('history').textContent=card.history.map(h=>h.question+'\n'+h.answer).join('\n\n')
+  $('prior').hidden=!history.length
+  $('prior').open=false
+  $('sources').replaceChildren()
+  for(const h of card.context){
+   const d=make('details','',''),c=document.createElement('input'),row=make('div','sourceLine','')
+   c.type='checkbox';c.value=h.id;c.checked=h.id===1;c.setAttribute('aria-label','引用 '+h.path+' '+h.start)
+   d.append(make('summary','', '['+h.id+'] '+h.path+'　'+h.start+'–'+h.end+' 行'),make('pre','',h.lines.join('\n')))
+   row.append(c,d)
+   $('sources').append(row)
+  }
+  $('warn').textContent=''
+  privacy()
+  $('qa').showModal()
+  $('qa').querySelector('.review').scrollTop=0
+ }catch(e){if(n===generation)$('progress').textContent=e.message}
+ finally{
+  if(n===generation){
+   $('ask').disabled=false;$('stop').hidden=true
+   if(!turns.length&&!$('progress').textContent)$('conversation').hidden=true
+  }
+ }
+}
+$('send').onclick=async()=>{
+ const card=pending
+ if(!card)return
+ const provider=$('provider').value,model=$('model').value.trim(),token=$('token').value.trim(),base=$('base').value.trim()
+ const selected=Array.from($('sources').querySelectorAll('input:checked'),x=>Number(x.value))
+ const warn=text=>{$('warn').textContent=text}
+ if(!selected.length)return warn('请至少勾选一个代码片段。')
+ if(!model)return warn('请填写模型名称。')
+ if(provider==='custom'&&!base)return warn('请填写接口地址。')
+ if(!['local','custom'].includes(provider)&&!token)return warn('请填写 API Key。')
+ const n=++generation
+ const chosen=card.context.filter(s=>selected.includes(s.id))
+ $('qa').close()
+ $('ask').disabled=true
+ $('conversation').hidden=false
+ $('stop').hidden=false
+ $('progress').textContent='正在生成回答…'
+ controller=new AbortController()
+ try{
+  const resp=await fetch('/qa/answer',{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,
+   body:JSON.stringify({provider,model,token,base,ticket:card.ticket,selected,confirmed:true})})
+  if(!resp.ok)throw Error((await resp.json()).error||'生成失败')
+  const reader=resp.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer='',text='',final=null
+  while(true){
+   const {done,value}=await reader.read()
+   if(n!==generation)return
+   if(done)break
+   buffer+=value
+   const parts=buffer.split('\n')
+   buffer=parts.pop()
+   for(const line of parts){
+    if(!line.trim())continue
+    const obj=JSON.parse(line)
+    if(obj.error)throw Error(obj.error)
+    if(obj.delta){text+=obj.delta;$('progress').textContent='生成中，引用待核对…\n'+text}
+    if(obj.done)final=obj
+   }
+  }
+  if(!final)throw Error('连接中断，请重试。')
+  if(final.rows.length){
+   turns.push({question:card.q,rows:final.rows,chosen,model})
+   turns=turns.slice(-5)
+   renderTurns()
+   $('progress').textContent='模型回答仅供参考。点击引用查看原文，可在搜索框继续追问。'
+  }else $('progress').textContent=final.reason
+ }catch(e){if(n===generation)$('progress').textContent=e.message}
+ finally{if(n===generation){$('stop').hidden=true;$('ask').disabled=false;controller=null;pending=null}}
+}
+api('/files').then(d=>{
+ home=d
+ for(const [value,[name]] of Object.entries(home.providers)){
+  const opt=make('option','',name)
+  opt.value=value
+  $('provider').append(opt)
+ }
+ $('provider').value=home.localReady?'local':'deepseek'
+ $('ask').disabled=false
+ for(const m of ['vector','hybrid']){
+  $(m).disabled=!d.vectorReady
+  if(!d.vectorReady)$(m).title='请先运行 install_model.py'
+ }
+ if(d.vectorReady){$('glossary').setAttribute('aria-pressed',false);mode='hybrid';$('hybrid').setAttribute('aria-pressed',true)}
+ configure()
+ $('fileInput').accept=d.extensions.join(',')
+ activate(d)
+}).catch(()=>message('无法加载文件列表，请重启本地服务后刷新。',true))
+</script>
+</html>
